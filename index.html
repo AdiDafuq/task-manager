@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Task Manager</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg: #0f0f0f;
+      --surface: #1a1a1a;
+      --border: #2a2a2a;
+      --accent: #00e5a0;
+      --accent-dim: #00e5a020;
+      --text: #e8e8e8;
+      --text-muted: #666;
+      --danger: #ff4757;
+      --danger-dim: #ff475720;
+      --radius: 6px;
+    }
+
+    body {
+      font-family: 'IBM Plex Sans', sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 40px 20px;
+    }
+
+    .container { max-width: 680px; margin: 0 auto; }
+
+    header {
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      margin-bottom: 36px;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 20px;
+    }
+    header h1 {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 1.5rem;
+      color: var(--accent);
+      letter-spacing: -0.5px;
+    }
+    header span {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    /* Add Task Form */
+    .add-form {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 24px;
+    }
+    .add-form input {
+      flex: 1;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-family: 'IBM Plex Sans', sans-serif;
+      font-size: 0.9rem;
+      padding: 10px 14px;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+    .add-form input:focus { border-color: var(--accent); }
+    .add-form input::placeholder { color: var(--text-muted); }
+    .add-form button {
+      background: var(--accent);
+      border: none;
+      border-radius: var(--radius);
+      color: #000;
+      cursor: pointer;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.8rem;
+      font-weight: 600;
+      padding: 10px 18px;
+      transition: opacity 0.2s;
+      white-space: nowrap;
+    }
+    .add-form button:hover { opacity: 0.85; }
+    .add-form button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Filters */
+    .filters {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .filter-btn {
+      background: none;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text-muted);
+      cursor: pointer;
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.75rem;
+      padding: 6px 12px;
+      transition: all 0.2s;
+    }
+    .filter-btn:hover { border-color: var(--accent); color: var(--accent); }
+    .filter-btn.active { background: var(--accent-dim); border-color: var(--accent); color: var(--accent); }
+
+    /* Error / Loading */
+    .status-bar {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.8rem;
+      padding: 10px 14px;
+      border-radius: var(--radius);
+      margin-bottom: 16px;
+      display: none;
+    }
+    .status-bar.error { background: var(--danger-dim); color: var(--danger); border: 1px solid var(--danger); display: block; }
+    .status-bar.loading { background: var(--accent-dim); color: var(--accent); border: 1px solid var(--accent); display: block; }
+
+    /* Task List */
+    .task-list { display: flex; flex-direction: column; gap: 8px; }
+
+    .task-item {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 12px 14px;
+      transition: border-color 0.2s;
+      animation: slideIn 0.2s ease;
+    }
+    @keyframes slideIn {
+      from { opacity: 0; transform: translateY(-6px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .task-item:hover { border-color: #3a3a3a; }
+    .task-item.completed { opacity: 0.5; }
+
+    .task-check {
+      width: 18px; height: 18px;
+      border: 1px solid var(--text-muted);
+      border-radius: 3px;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      transition: all 0.2s;
+    }
+    .task-check:hover { border-color: var(--accent); }
+    .task-item.completed .task-check {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #000;
+    }
+    .task-check svg { display: none; }
+    .task-item.completed .task-check svg { display: block; }
+
+    .task-body { flex: 1; min-width: 0; }
+
+    .task-title {
+      font-size: 0.9rem;
+      word-break: break-word;
+    }
+    .task-item.completed .task-title {
+      text-decoration: line-through;
+      color: var(--text-muted);
+    }
+
+    /* Inline edit */
+    .task-edit-input {
+      background: transparent;
+      border: none;
+      border-bottom: 1px solid var(--accent);
+      color: var(--text);
+      font-family: 'IBM Plex Sans', sans-serif;
+      font-size: 0.9rem;
+      outline: none;
+      width: 100%;
+      padding: 2px 0;
+    }
+
+    .task-meta {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.7rem;
+      color: var(--text-muted);
+      margin-top: 3px;
+    }
+
+    .task-actions { display: flex; gap: 6px; flex-shrink: 0; }
+    .task-actions button {
+      background: none;
+      border: none;
+      border-radius: 4px;
+      color: var(--text-muted);
+      cursor: pointer;
+      padding: 4px 6px;
+      font-size: 0.75rem;
+      transition: all 0.15s;
+    }
+    .btn-edit:hover { color: var(--accent); background: var(--accent-dim); }
+    .btn-delete:hover { color: var(--danger); background: var(--danger-dim); }
+    .btn-save { color: var(--accent) !important; }
+
+    .empty {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.8rem;
+      color: var(--text-muted);
+      text-align: center;
+      padding: 40px 0;
+    }
+
+    .task-count {
+      font-family: 'IBM Plex Mono', monospace;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+      text-align: right;
+      margin-top: 16px;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <header>
+    <h1>task_manager</h1>
+    <span>// spring boot + java</span>
+  </header>
+
+  <!-- Add Task -->
+  <div class="add-form">
+    <input type="text" id="newTaskInput" placeholder="Add a new task..." maxlength="200" />
+    <button id="addBtn" onclick="addTask()">+ Add</button>
+  </div>
+
+  <!-- Filters -->
+  <div class="filters">
+    <button class="filter-btn active" onclick="setFilter('all', this)">all</button>
+    <button class="filter-btn" onclick="setFilter('incomplete', this)">incomplete</button>
+    <button class="filter-btn" onclick="setFilter('completed', this)">completed</button>
+  </div>
+
+  <!-- Status -->
+  <div class="status-bar" id="statusBar"></div>
+
+  <!-- Task List -->
+  <div class="task-list" id="taskList"></div>
+
+  <div class="task-count" id="taskCount"></div>
+</div>
+
+<script>
+  const API = 'http://localhost:8080/tasks';
+  let currentFilter = 'all';
+  let editingId = null;
+
+  // ── Fetch & Render ──────────────────────────────────────────
+  async function loadTasks() {
+    showLoading('Loading tasks...');
+    try {
+      const url = currentFilter === 'all' ? API : `${API}?filter=${currentFilter}`;
+      const res = await fetch(url);
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error);
+      clearStatus();
+      renderTasks(json.data);
+    } catch (e) {
+      showError(e.message || 'Could not connect to backend. Is Spring Boot running?');
+      renderTasks([]);
+    }
+  }
+
+  function renderTasks(tasks) {
+    const list = document.getElementById('taskList');
+    const count = document.getElementById('taskCount');
+
+    if (tasks.length === 0) {
+      list.innerHTML = `<div class="empty">// no tasks found</div>`;
+      count.textContent = '';
+      return;
+    }
+
+    list.innerHTML = tasks.map(task => `
+      <div class="task-item ${task.completed ? 'completed' : ''}" id="task-${task.id}">
+        <div class="task-check" onclick="toggleComplete('${task.id}', ${task.completed})">
+          <svg width="11" height="9" viewBox="0 0 11 9" fill="none">
+            <path d="M1 4L4.5 7.5L10 1" stroke="black" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="task-body">
+          <div class="task-title" id="title-${task.id}">${escHtml(task.title)}</div>
+          <div class="task-meta">${formatDate(task.createdAt)}</div>
+        </div>
+        <div class="task-actions">
+          <button class="btn-edit" title="Edit" onclick="startEdit('${task.id}', ${JSON.stringify(task.title).replace(/'/g, "\\'")})">✎</button>
+          <button class="btn-delete" title="Delete" onclick="deleteTask('${task.id}')">✕</button>
+        </div>
+      </div>
+    `).join('');
+
+    const done = tasks.filter(t => t.completed).length;
+    count.textContent = `${done} / ${tasks.length} completed`;
+  }
+
+  // ── Add ─────────────────────────────────────────────────────
+  async function addTask() {
+    const input = document.getElementById('newTaskInput');
+    const title = input.value.trim();
+    if (!title) return;
+
+    const btn = document.getElementById('addBtn');
+    btn.disabled = true;
+    try {
+      const res = await fetch(API, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title })
+      });
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error);
+      input.value = '';
+      clearStatus();
+      loadTasks();
+    } catch (e) {
+      showError(e.message);
+    } finally {
+      btn.disabled = false;
+    }
+  }
+
+  // ── Toggle Complete ──────────────────────────────────────────
+  async function toggleComplete(id, current) {
+    try {
+      const res = await fetch(`${API}/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ completed: !current })
+      });
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error);
+      loadTasks();
+    } catch (e) {
+      showError(e.message);
+    }
+  }
+
+  // ── Edit ─────────────────────────────────────────────────────
+  function startEdit(id, title) {
+    if (editingId) cancelEdit(editingId);
+    editingId = id;
+
+    const titleEl = document.getElementById(`title-${id}`);
+    titleEl.innerHTML = `
+      <input class="task-edit-input" id="edit-${id}" value="${escHtml(title)}" maxlength="200"
+        onkeydown="if(event.key==='Enter') saveEdit('${id}'); if(event.key==='Escape') cancelEdit('${id}')" />
+    `;
+    document.getElementById(`edit-${id}`).focus();
+
+    // Change edit button to save
+    const actions = titleEl.closest('.task-item').querySelector('.task-actions');
+    actions.innerHTML = `
+      <button class="btn-save btn-edit" title="Save" onclick="saveEdit('${id}')">✓</button>
+      <button class="btn-delete" title="Cancel" onclick="cancelEdit('${id}')">✕</button>
+    `;
+  }
+
+  async function saveEdit(id) {
+    const input = document.getElementById(`edit-${id}`);
+    const newTitle = input?.value.trim();
+    if (!newTitle) return;
+
+    try {
+      const res = await fetch(`${API}/${id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: newTitle })
+      });
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error);
+      editingId = null;
+      loadTasks();
+    } catch (e) {
+      showError(e.message);
+    }
+  }
+
+  function cancelEdit(id) {
+    editingId = null;
+    loadTasks();
+  }
+
+  // ── Delete ───────────────────────────────────────────────────
+  async function deleteTask(id) {
+    try {
+      const res = await fetch(`${API}/${id}`, { method: 'DELETE' });
+      const json = await res.json();
+      if (!json.success) throw new Error(json.error);
+      loadTasks();
+    } catch (e) {
+      showError(e.message);
+    }
+  }
+
+  // ── Filter ───────────────────────────────────────────────────
+  function setFilter(filter, btn) {
+    currentFilter = filter;
+    document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    loadTasks();
+  }
+
+  // ── Helpers ──────────────────────────────────────────────────
+  function showLoading(msg) {
+    const bar = document.getElementById('statusBar');
+    bar.className = 'status-bar loading';
+    bar.textContent = '⟳ ' + msg;
+  }
+  function showError(msg) {
+    const bar = document.getElementById('statusBar');
+    bar.className = 'status-bar error';
+    bar.textContent = '✕ ' + msg;
+  }
+  function clearStatus() {
+    const bar = document.getElementById('statusBar');
+    bar.className = 'status-bar';
+    bar.textContent = '';
+  }
+  function escHtml(str) {
+    return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  }
+  function formatDate(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+  }
+
+  // Enter key to add task
+  document.getElementById('newTaskInput').addEventListener('keydown', e => {
+    if (e.key === 'Enter') addTask();
+  });
+
+  // Initial load
+  loadTasks();
+</script>
+</body>
+</html>
